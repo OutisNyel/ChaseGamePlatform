@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="ChaseGameCore 的独立本地研究与回放界面">
+  <title>Chase Lab · 本地研究平台</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <div class="page-noise" aria-hidden="true"></div>
+  <header class="masthead">
+    <div class="brand" aria-label="Chase Lab">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="brand-copy">
+        <strong>CHASE / LAB</strong>
+        <small>LOCAL RESEARCH COCKPIT</small>
+      </span>
+    </div>
+    <div class="masthead-center" aria-label="平台说明">
+      <span class="eyebrow">INDEPENDENT RUNTIME</span>
+      <span class="masthead-title">追逐智能体研究台</span>
+    </div>
+    <div class="masthead-actions">
+      <span class="connection-chip" id="connectionChip">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="connectionText">正在连接</span>
+      </span>
+      <button class="icon-button" id="helpButton" type="button" aria-label="查看快捷键">?</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="mission-strip" aria-label="运行边界">
+      <div>
+        <span class="strip-index">01</span>
+        <span><strong>本地执行</strong><small>数据不离开设备</small></span>
+      </div>
+      <div>
+        <span class="strip-index">02</span>
+        <span><strong>公开契约</strong><small>reset / step / replay</small></span>
+      </div>
+      <div>
+        <span class="strip-index">03</span>
+        <span><strong>可复现</strong><small>配置、种子、逐帧记录</small></span>
+      </div>
+      <p>不依赖腾讯开悟服务、私有镜像或闭源 IPC</p>
+    </section>
+
+    <div class="dashboard-grid">
+      <section class="panel arena-panel" aria-labelledby="arenaTitle">
+        <div class="panel-heading arena-heading">
+          <div>
+            <span class="section-kicker">ENVIRONMENT / LIVE</span>
+            <h1 id="arenaTitle">环境观测</h1>
+          </div>
+          <div class="arena-heading-meta">
+            <span id="episodeState" class="state-badge idle">未启动</span>
+            <span class="mono" id="environmentId">NO SESSION</span>
+          </div>
+        </div>
+
+        <div class="arena-shell" id="arenaShell">
+          <canvas id="arenaCanvas" width="900" height="900" aria-label="128 乘 128 追逐环境地图">
+            当前浏览器不支持 Canvas。
+          </canvas>
+          <div class="arena-empty" id="arenaEmpty">
+            <span class="empty-radar" aria-hidden="true"></span>
+            <strong>等待环境初始化</strong>
+            <small>创建回合后将在这里显示完整地图和实体状态</small>
+          </div>
+          <div class="arena-overlay top-left">
+            <span>MAP <b id="mapBadge">--</b></span>
+            <span>SEED <b id="seedBadge">--</b></span>
+          </div>
+          <div class="arena-overlay top-right">
+            <span class="live-pulse" aria-hidden="true"></span>
+            <span id="viewModeLabel">LIVE FEED</span>
+          </div>
+          <div class="coordinate-readout mono" id="coordinateReadout">X --- / Z ---</div>
+        </div>
+
+        <div class="legend" aria-label="地图图例">
+          <span><i class="legend-dot hero"></i>智能体</span>
+          <span><i class="legend-dot monster"></i>追击者</span>
+          <span><i class="legend-dot treasure"></i>宝箱</span>
+          <span><i class="legend-dot buff"></i>加速 Buff</span>
+          <span><i class="legend-box vision"></i>局部观测</span>
+        </div>
+
+        <div class="replay-bar" id="replayBar" hidden>
+          <button class="button ghost small" id="returnLiveButton" type="button">返回实时</button>
+          <button class="button compact" id="replayPlayButton" type="button" aria-label="播放或暂停回放">播放</button>
+          <input id="replaySlider" type="range" min="0" max="0" value="0" aria-label="回放帧">
+          <span class="mono" id="replayCounter">0000 / 0000</span>
+        </div>
+      </section>
+
+      <aside class="control-column" aria-label="实验控制台">
+        <section class="metric-grid" aria-label="实时指标">
+          <article class="metric-card accent">
+            <span>STEP</span>
+            <strong><b id="stepMetric">0</b><small id="maxStepMetric">/ 1000</small></strong>
+            <i id="stepProgress" style="--progress: 0"></i>
+          </article>
+          <article class="metric-card">
+            <span>SCORE</span>
+            <strong id="scoreMetric">0.0</strong>
+            <small id="scoreDeltaMetric">+0.0 THIS STEP</small>
+          </article>
+          <article class="metric-card">
+            <span>TREASURE</span>
+            <strong><b id="treasureMetric">0</b><small id="treasureTarget">/ 10</small></strong>
+            <small>COLLECTED</small>
+          </article>
+          <article class="metric-card danger">
+            <span>THREAT</span>
+            <strong id="threatMetric">--</strong>
+            <small id="threatCaption">NO SIGNAL</small>
+          </article>
+        </section>
+
+        <section class="panel setup-panel" aria-labelledby="setupTitle">
+          <div class="panel-heading compact-heading">
+            <div>
+              <span class="section-kicker">EXPERIMENT</span>
+              <h2 id="setupTitle">回合配置</h2>
+            </div>
+            <button class="text-button" id="restoreDefaultsButton" type="button">恢复默认</button>
+          </div>
+
+          <form id="sessionForm">
+            <div class="field-row three">
+              <label>
+                <span>地图</span>
+                <select id="mapInput" name="map">
+                  <option value="1">Map 01</option>
+                  <option value="2">Map 02</option>
+                  <option value="3">Map 03</option>
+                  <option value="4">Map 04</option>
+                  <option value="5">Map 05</option>
+                  <option value="6">Map 06</option>
+                  <option value="7">Map 07</option>
+                  <option value="8">Map 08</option>
+                  <option value="9">Map 09</option>
+                  <option value="10">Map 10</option>
+                </select>
+              </label>
+              <label>
+                <span>种子</span>
+                <input id="seedInput" name="seed" type="number" value="7" step="1">
+              </label>
+              <label>
+                <span>最大步数</span>
+                <input id="maxStepInput" name="maxStep" type="number" value="1000" min="1" max="2000">
+              </label>
+            </div>
+
+            <div class="field-row two">
+              <label>
+                <span>宝箱数量</span>
+                <input id="treasureInput" name="treasureCount" type="number" value="10" min="0" max="10">
+              </label>
+              <label>
+                <span>Buff 数量</span>
+                <input id="buffInput" name="buffCount" type="number" value="2" min="0" max="2">
+              </label>
+            </div>
+
+            <label class="full-field">
+              <span>追击规则</span>
+              <select id="pursuitInput" name="pursuit">
+                <option value="official-astar-v1">四邻接 A* · 默认研究近似</option>
+                <option value="observed-cardinal-v1">四邻接 BFS · 对照组</option>
+                <option value="legacy-diagonal-v1">八邻接 BFS · 历史对照</option>
+              </select>
+            </label>
+
+            <details class="advanced-settings">
+              <summary>高级时序参数</summary>
+              <div class="field-row two">
+                <label>
+                  <span>第二只怪物出现</span>
+                  <input id="monsterIntervalInput" type="number" value="300" min="-1" max="2000">
+                </label>
+                <label>
+                  <span>怪物加速</span>
+                  <input id="monsterSpeedupInput" type="number" value="500" min="-1" max="2000">
+                </label>
+                <label>
+                  <span>闪现冷却</span>
+                  <input id="talentCooldownInput" type="number" value="100" min="50" max="2000">
+                </label>
+                <label>
+                  <span>Buff 刷新</span>
+                  <input id="buffCooldownInput" type="number" value="200" min="1" max="500">
+                </label>
+              </div>
+              <p>-1 表示在合法范围内随机取值，最终值会写入回放。</p>
+            </details>
+
+            <div class="form-actions">
+              <button class="button primary" id="newEpisodeButton" type="submit">
+                <span>创建回合</span><kbd>Enter</kbd>
+              </button>
+              <button class="button ghost" id="resetEpisodeButton" type="button" disabled>同配置重置</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel policy-panel" aria-labelledby="policyTitle">
+          <div class="panel-heading compact-heading">
+            <div>
+              <span class="section-kicker">BASELINE RUNNER</span>
+              <h2 id="policyTitle">策略执行</h2>
+            </div>
+            <span class="latency"><b id="latencyMetric">--</b> ms / step</span>
+          </div>
+          <label class="full-field">
+            <span>控制策略</span>
+            <select id="policyInput">
+              <option value="manual">手动控制</option>
+              <option value="scout">启发式寻宝基线</option>
+              <option value="random">合法动作随机基线</option>
+            </select>
+          </label>
+          <div class="rate-control">
+            <span>执行速率</span>
+            <input id="rateInput" type="range" min="1" max="20" value="6">
+            <output id="rateOutput">6 step/s</output>
+          </div>
+          <div class="runner-actions">
+            <button class="button primary" id="playButton" type="button" disabled>运行策略</button>
+            <button class="button ghost" id="singleStepButton" type="button" disabled>策略单步</button>
+          </div>
+        </section>
+      </aside>
+
+      <section class="panel action-panel" aria-labelledby="actionTitle">
+        <div class="panel-heading compact-heading">
+          <div>
+            <span class="section-kicker">MANUAL INPUT</span>
+            <h2 id="actionTitle">动作控制</h2>
+          </div>
+          <span class="mode-indicator" id="actionModeIndicator">MOVE / 0—7</span>
+        </div>
+        <div class="manual-layout">
+          <div class="action-pad" id="actionPad" aria-label="八方向动作面板">
+            <button data-action="3" style="--x: 1; --y: 1" type="button" title="西北 Q">↖<kbd>Q</kbd></button>
+            <button data-action="2" style="--x: 2; --y: 1" type="button" title="北 W">↑<kbd>W</kbd></button>
+            <button data-action="1" style="--x: 3; --y: 1" type="button" title="东北 E">↗<kbd>E</kbd></button>
+            <button data-action="4" style="--x: 1; --y: 2" type="button" title="西 A">←<kbd>A</kbd></button>
+            <button class="flash-toggle" id="flashToggleButton" style="--x: 2; --y: 2" type="button" title="切换移动或闪现 F">
+              <span>MOVE</span><kbd>F</kbd>
+            </button>
+            <button data-action="0" style="--x: 3; --y: 2" type="button" title="东 D">→<kbd>D</kbd></button>
+            <button data-action="5" style="--x: 1; --y: 3" type="button" title="西南 Z">↙<kbd>Z</kbd></button>
+            <button data-action="6" style="--x: 2; --y: 3" type="button" title="南 S">↓<kbd>S</kbd></button>
+            <button data-action="7" style="--x: 3; --y: 3" type="button" title="东南 C">↘<kbd>C</kbd></button>
+          </div>
+          <div class="manual-copy">
+            <p><strong>键盘控制</strong> 使用 Q/W/E、A/D、Z/S/C 八方向移动；按住 <kbd>Shift</kbd> 同时按方向键可直接闪现。</p>
+            <div class="cooldown-row">
+              <span>FLASH READY</span>
+              <div><i id="flashCooldownBar"></i></div>
+              <b class="mono" id="flashCooldownText">--</b>
+            </div>
+            <div class="cooldown-row buff-row">
+              <span>SPEED BUFF</span>
+              <div><i id="buffDurationBar"></i></div>
+              <b class="mono" id="buffDurationText">--</b>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel telemetry-panel" aria-labelledby="telemetryTitle">
+        <div class="panel-heading compact-heading">
+          <div>
+            <span class="section-kicker">TELEMETRY / ARTIFACTS</span>
+            <h2 id="telemetryTitle">事件与回放</h2>
+          </div>
+          <div class="artifact-actions">
+            <button class="text-button" id="exportReplayButton" type="button" disabled>导出 JSON</button>
+            <label class="text-button file-button">
+              导入回放
+              <input id="importReplayInput" type="file" accept="application/json,.json">
+            </label>
+          </div>
+        </div>
+        <div class="telemetry-body">
+          <div class="score-trace">
+            <div class="trace-heading">
+              <span>SCORE TRACE</span>
+              <small id="traceCaption">等待回合</small>
+            </div>
+            <canvas id="traceCanvas" width="760" height="150" aria-label="回合分数走势"></canvas>
+          </div>
+          <ol class="event-log" id="eventLog" aria-live="polite">
+            <li class="placeholder"><span>0000</span><p>创建回合后显示环境事件</p></li>
+          </ol>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="helpDialog" aria-labelledby="helpTitle">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="section-kicker">CONTROL REFERENCE</span>
+          <h2 id="helpTitle">快捷键</h2>
+        </div>
+        <button class="icon-button" value="cancel" aria-label="关闭">×</button>
+      </div>
+      <dl class="shortcut-list">
+        <div><dt><kbd>W A S D</kbd></dt><dd>四方向移动</dd></div>
+        <div><dt><kbd>Q E Z C</kbd></dt><dd>斜向移动</dd></div>
+        <div><dt><kbd>Shift</kbd> + 方向</dt><dd>沿对应方向闪现</dd></div>
+        <div><dt><kbd>F</kbd></dt><dd>切换动作面板的移动 / 闪现模式</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>运行或暂停自动策略</dd></div>
+      </dl>
+      <p class="dialog-note">输入框获得焦点时不会触发游戏快捷键。</p>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>
